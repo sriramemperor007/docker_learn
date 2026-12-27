@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XOXO Game</title>
+<style>
+  :root { --bg:#1f4e46; --line:#e9f1e6; --x:#ffd166; --o:#ff9aa8; }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; display:grid; place-items:center;
+    background:var(--bg); color:var(--line);
+    font-family:"Comic Sans MS","Chalkboard SE",cursive;
+  }
+  main { width:min(92vw,380px); text-align:center; }
+  h1 { font-size:3rem; margin:0 0 12px; }
+  select, button.action {
+    font:inherit; padding:8px 14px; border:2px solid var(--line);
+    border-radius:8px; background:var(--bg); color:var(--line); cursor:pointer;
+  }
+  #status { font-size:1.3rem; min-height:1.6em; }
+  #board {
+    display:grid; grid-template-columns:repeat(3,1fr); gap:5px;
+    background:var(--line); aspect-ratio:1; margin-bottom:16px;
+  }
+  .cell {
+    font:inherit; font-size:clamp(3rem,18vw,4.5rem); border:0; padding:0;
+    background:var(--bg); color:var(--x); cursor:pointer; min-width:0; min-height:0;
+  }
+  .cell.o { color:var(--o); }
+  .cell.win { background:#347064; }
+  button:focus-visible, select:focus-visible { outline:3px solid var(--x); outline-offset:-3px; }
+  .score { display:flex; justify-content:space-between; margin:16px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>XOXO</h1>
+  <select id="mode" aria-label="Game mode">
+    <option value="2">Two players</option>
+    <option value="1">Play against computer</option>
+  </select>
+  <p id="status" aria-live="polite"></p>
+  <div id="board"></div>
+  <div class="score">
+    <span>X wins: <b id="sx">0</b></span>
+    <span>Draws: <b id="sd">0</b></span>
+    <span>O wins: <b id="so">0</b></span>
+  </div>
+  <button class="action" id="restart">New round</button>
+  <button class="action" id="reset">Reset score</button>
+</main>
+
+<script>
+  const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const $ = id => document.getElementById(id);
+  let board, turn, over, timer, score = { x:0, o:0, d:0 };
+
+  const cells = Array.from({ length: 9 }, (_, i) => {
+    const b = document.createElement("button");
+    b.className = "cell";
+    b.onclick = () => {
+      const computerTurn = $("mode").value === "1" && turn === "O";
+      if (!computerTurn) play(i);
+    };
+    $("board").appendChild(b);
+    return b;
+  });
+
+  function newRound() {
+    clearTimeout(timer);
+    board = Array(9).fill("");
+    turn = "X";
+    over = false;
+    cells.forEach((c, i) => {
+      c.textContent = "";
+      c.className = "cell";
+      c.setAttribute("aria-label", "Square " + (i + 1) + ", empty");
+    });
+    $("status").textContent = "X's turn";
+  }
+
+  function play(i) {
+    if (over || board[i]) return;
+    board[i] = turn;
+    cells[i].textContent = turn;
+    cells[i].classList.add(turn.toLowerCase());
+    cells[i].setAttribute("aria-label", "Square " + (i + 1) + ", " + turn);
+
+    const line = WINS.find(w => w.every(k => board[k] === turn));
+    if (line) {
+      line.forEach(k => cells[k].classList.add("win"));
+      return finish(turn.toLowerCase(), turn + " wins!");
+    }
+    if (board.every(Boolean)) return finish("d", "It's a draw");
+
+    turn = turn === "X" ? "O" : "X";
+    $("status").textContent = turn + "'s turn";
+    if ($("mode").value === "1" && turn === "O") timer = setTimeout(computerMove, 400);
+  }
+
+  function finish(key, message) {
+    over = true;
+    score[key]++;
+    $("status").textContent = message;
+    showScore();
+  }
+
+  // Computer: win if possible, else block, else center, else random
+  function computerMove() {
+    const empty = board.map((v, i) => v ? null : i).filter(i => i !== null);
+    const winningMove = p => empty.find(i =>
+      WINS.some(w => w.includes(i) && w.every(k => k === i || board[k] === p)));
+    let move = winningMove("O") ?? winningMove("X");
+    if (move === undefined) {
+      move = board[4] ? empty[Math.floor(Math.random() * empty.length)] : 4;
+    }
+    play(move);
+  }
+
+  function showScore() {
+    $("sx").textContent = score.x;
+    $("so").textContent = score.o;
+    $("sd").textContent = score.d;
+  }
+
+  function resetAll() {
+    score = { x:0, o:0, d:0 };
+    showScore();
+    newRound();
+  }
+
+  $("restart").onclick = newRound;
+  $("reset").onclick = resetAll;
+  $("mode").onchange = resetAll;
+  newRound();
+</script>
+</body>
+</html>
